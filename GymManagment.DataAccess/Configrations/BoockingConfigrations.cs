@@ -18,14 +18,6 @@ namespace GymManagment.DataAccess.Configrations
                 x.SessionId
             }).IsUnique();
 
-             builder.ToTable(t =>
-            {
-                t.HasCheckConstraint(
-                    "CK_Booking_Date",
-                    "[Date] >= GETDATE()"
-                );
-            });
-
         }
 }
 }

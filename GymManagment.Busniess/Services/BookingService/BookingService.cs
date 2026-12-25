@@ -18,9 +18,37 @@ namespace GymManagment.Busniess.Services.BookingService
             _mapper = mapper;
         }
 
-        public Task<ResultPattern<bool>> CanselBooking(int memberid, int sessionid, CancellationToken ct)
+        public async Task<ResultPattern<bool>> CanselBooking(int memberid, int sessionid, CancellationToken ct)
         {
-            throw new NotImplementedException();
+            if (memberid <= 0 || sessionid <= 0)
+            {
+                return ResultPattern<bool>.Validation("Invalid member ID or session ID.");
+            }
+
+            var bookingRepository = _IUNOF.GetRepositorys<Booking>();
+            var booking = await bookingRepository.FristorDefault(
+                b => b.MemberId == memberid && b.SessionId == sessionid,
+                ct);
+
+            if (booking is null)
+            {
+                return ResultPattern<bool>.NotFound("Booking not found.");
+            }
+
+            var session = await _IUNOF.GetRepositorys<Session>().GetById(sessionid, ct);
+            if (session is null)
+            {
+                return ResultPattern<bool>.NotFound("Session not found.");
+            }
+
+            if (session.StartDate <= DateTime.Now)
+            {
+                return ResultPattern<bool>.Validation("You can only cancel a session that has not started yet.");
+            }
+
+            bookingRepository.Delete(booking);
+            await bookingRepository.Savechanges(ct);
+            return ResultPattern<bool>.Ok(true);
         }
 
         public async Task<ResultPattern<bool>> CreateBooking(CreateBookingViewModel bookingModel,CancellationToken ct)
@@ -92,7 +120,8 @@ namespace GymManagment.Busniess.Services.BookingService
                 MemberId = bookingModel.memberid,
                 SessionId = bookingModel.Sessionid,
                 Date = session.StartDate,
-                IsAttended = false
+                IsAttended = false,
+                CreatedAt = DateTime.Now
             };
 
             // 8. Add the booking to the repository.
@@ -114,48 +143,101 @@ namespace GymManagment.Busniess.Services.BookingService
         {
             var bookings = await _IUNOF.Isession.GetAllSessionWithTrainerAndCategory(ct);
             var UpcommingSession = bookings.Where(b => b.EndDate > DateTime.Now);
-            if (!UpcommingSession.Any()) return null;
+            if (!UpcommingSession.Any()) return [];
             var map = _mapper.Map<IEnumerable<SessionViewModel>>(UpcommingSession);
             foreach(var session in map)
             {
-                session.AvailableSlots =  session.Capacity - await _IUNOF.Isession.GetCountOfBooked(session.Id,ct);
+                var bookedCount = await _IUNOF.Isession.GetCountOfBooked(session.Id, ct);
+                session.AvailableSlots = Math.Max(0, session.Capacity - bookedCount);
             }
             return map;
         }
 
-        public Task<IEnumerable<MemberSelectListViewModel>> GetMemberForDropDownList(int sessionid, CancellationToken ct)
+        public async Task<IEnumerable<MemberSelectListViewModel>> GetMemberForDropDownList(int sessionid, CancellationToken ct)
         {
-            throw new NotImplementedException();
+            var bookedMemberIds = (await _IUNOF.bookingRepository.GetSessionsbyidAsync(sessionid, ct))
+                .Select(b => b.MemberId)
+                .ToHashSet();
+
+            var members = await _IUNOF.GetRepositorys<Member>().GetAllAsync(ct);
+            return members
+                .Where(m => !bookedMemberIds.Contains(m.Id))
+                .Select(m => new MemberSelectListViewModel
+                {
+                    Id = m.Id,
+                    Name = m.Name
+                })
+                .ToList();
         }
 
         public async Task<IEnumerable<MemberForSessionViewModel>> GetMemberForSessionUpComingById(int SessionId, CancellationToken ct)
         {
-            var booking = await _IUNOF.bookingRepository.GetSessionsbyidAsync(SessionId, ct);
-            return booking.Select(b => new MemberForSessionViewModel
-            {
-                memberid=b.Id,
-                sessionid=b.SessionId,
-                membername=b.Member.Name,
-                BookingDataTime=b.CreatedAt.ToString("yyyy-mm-dd-hh:mm")
-            }).ToList();
-        }
-        public async Task<IEnumerable<MemberForSessionViewModel>> GetMemberForSessionOnGoingById(int SessionId, CancellationToken ct)
-        {
-            var booking = await _IUNOF.bookingRepository.GetSessionsbyidAsync(SessionId, ct);
-            return booking.Select(b => new MemberForSessionViewModel
-            {
-                memberid = b.Id,
-                sessionid = b.SessionId,
-                membername = b.Member.Name,
-                BookingDataTime = b.CreatedAt.ToString("yyyy-mm-dd-hh:mm"),
-                Isattended=b.IsAttended
-                
-            }).ToList();
+            var now = DateTime.Now;
+            var bookings = await _IUNOF.bookingRepository.GetSessionsbyidAsync(SessionId, ct);
+            return MapMembers(bookings.Where(b => b.Session is not null && b.Session.StartDate > now));
         }
 
-        public Task<ResultPattern<bool>> Isattend(int memberid, int sessionid, CancellationToken ct)
+        public async Task<IEnumerable<MemberForSessionViewModel>> GetMemberForSessionOnGoingById(int SessionId, CancellationToken ct)
         {
-            throw new NotImplementedException();
+            var now = DateTime.Now;
+            var bookings = await _IUNOF.bookingRepository.GetSessionsbyidAsync(SessionId, ct);
+            return MapMembers(bookings.Where(b =>
+                b.Session is not null &&
+                b.Session.StartDate <= now &&
+                b.Session.EndDate >= now));
+        }
+
+        public async Task<ResultPattern<bool>> Isattend(int memberid, int sessionid, CancellationToken ct)
+        {
+            if (memberid <= 0 || sessionid <= 0)
+            {
+                return ResultPattern<bool>.Validation("Invalid member ID or session ID.");
+            }
+
+            var booking = await _IUNOF.GetRepositorys<Booking>().FristorDefault(
+                b => b.MemberId == memberid && b.SessionId == sessionid,
+                ct);
+
+            if (booking is null)
+            {
+                return ResultPattern<bool>.NotFound("Booking not found.");
+            }
+
+            if (booking.IsAttended)
+            {
+                return ResultPattern<bool>.Ok(true);
+            }
+
+            var session = await _IUNOF.GetRepositorys<Session>().GetById(sessionid, ct);
+            if (session is null)
+            {
+                return ResultPattern<bool>.NotFound("Session not found.");
+            }
+
+            var now = DateTime.Now;
+            if (now < session.StartDate.AddMinutes(-10) || now > session.EndDate)
+            {
+                return ResultPattern<bool>.Validation("Attendance can only be marked while the session is running.");
+            }
+
+            booking.IsAttended = true;
+            booking.UpdatedAt = now;
+            var saved = await _IUNOF.GetRepositorys<Booking>().Updated(booking);
+            return saved
+                ? ResultPattern<bool>.Ok(true)
+                : ResultPattern<bool>.Fail("Failed to mark attendance.");
+        }
+
+        private static List<MemberForSessionViewModel> MapMembers(IEnumerable<Booking> bookings)
+        {
+            return bookings.Select(b => new MemberForSessionViewModel
+            {
+                memberid = b.MemberId,
+                sessionid = b.SessionId,
+                membername = b.Member.Name,
+                BookingDataTime = b.CreatedAt.ToString("yyyy-MM-dd HH:mm"),
+                Isattended = b.IsAttended
+            }).ToList();
         }
     }
 }

@@ -126,6 +126,24 @@ namespace GymManagment.DataAccess.SeedData
                                     removeResult.Errors.Select(e => e.Description)));
                         }
                     }
+
+                    foreach (var permission in trainerPermissions)
+                    {
+                        if (trainerClaims.Any(c => c.Type == "Permission" && c.Value == permission))
+                            continue;
+
+                        var addTrainerClaim = await roleManager.AddClaimAsync(
+                            trainerRole,
+                            new Claim("Permission", permission));
+
+                        if (!addTrainerClaim.Succeeded)
+                        {
+                            return ResultPattern.Fail(
+                                $"Failed to add permission {permission} to Trainer: " +
+                                string.Join("; ",
+                                    addTrainerClaim.Errors.Select(e => e.Description)));
+                        }
+                    }
                 }
                 // Add the SessionsBook permission to the existing Member role.
                 var memberRole = await roleManager.FindByNameAsync("Member");

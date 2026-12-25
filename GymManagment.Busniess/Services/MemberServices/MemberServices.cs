@@ -26,6 +26,7 @@ namespace GymManagment.Busniess.Services.MemberServices
             var memberrepo = _UOW.GetRepositorys<Member>();
 
             var email = cm.Email.Trim();
+            var createdAccount = false;
 
             // Find an existing Identity account by email.
             var applicationUser = await _userManager.FindByEmailAsync(email);
@@ -62,6 +63,8 @@ namespace GymManagment.Busniess.Services.MemberServices
                 {
                     return false;
                 }
+
+                createdAccount = true;
             }
 
             // Ensure the Identity account has the Member role.
@@ -71,8 +74,7 @@ namespace GymManagment.Busniess.Services.MemberServices
 
                 if (!roleResult.Succeeded)
                 {
-                    // Remove the newly created account if role assignment fails.
-                    if (applicationUser.Id != string.Empty)
+                    if (createdAccount)
                     {
                         await _userManager.DeleteAsync(applicationUser);
                     }
@@ -98,12 +100,22 @@ namespace GymManagment.Busniess.Services.MemberServices
             var storephoto=await _attatchmentServices.UploadAsync(cm.PhotoFile.OpenReadStream(), cm.PhotoFile.FileName, "MembersPhoto");
             if(!storephoto.Success)
             {
+                if (createdAccount)
+                {
+                    await _userManager.DeleteAsync(applicationUser);
+                }
                 return false;
             }
+            member.photo = storephoto.Value!;
+            member.joindate = DateTime.Now;
+            member.CreatedAt = DateTime.Now;
             await memberrepo.AddAsync(member);
 
-            member.photo = storephoto.Value!;
             var res = await _UOW.savechangesasync(ct);
+            if (res <= 0 && createdAccount)
+            {
+                await _userManager.DeleteAsync(applicationUser);
+            }
             if (res > 0)
             {
                 return true;
@@ -156,7 +168,7 @@ namespace GymManagment.Busniess.Services.MemberServices
             }
 
             var hasBooking = await _UOW.GetRepositorys<Booking>()
-                .Exsits(b => b.MemberId == id && b.CreatedAt > DateTime.Now);
+                .Exsits(b => b.MemberId == id && b.Session.EndDate > DateTime.Now, ct);
             if (hasBooking)
             {
                 return false;

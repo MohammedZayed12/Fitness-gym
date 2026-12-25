@@ -101,7 +101,7 @@ namespace GymManagment.Busniess.Services.SessionServices
                 var bookedCount =
                     await _IUOFW.Isession.GetCountOfBooked(m.Id, ct);
 
-                m.AvailableSlots = m.Capacity - bookedCount;
+                m.AvailableSlots = Math.Max(0, m.Capacity - bookedCount);
             }
 
             return mapSession;
@@ -135,8 +135,9 @@ namespace GymManagment.Busniess.Services.SessionServices
                     return ResultPattern<SessionViewModel?>.NotFound("Session Not Found");
                 }
 
-                Mapp.AvailableSlots =
+                var bookedCount =
                     await _IUOFW.Isession.GetCountOfBooked(Mapp.Id, ct);
+                Mapp.AvailableSlots = Math.Max(0, Mapp.Capacity - bookedCount);
 
                 return ResultPattern<SessionViewModel?>.Ok(Mapp);
             }

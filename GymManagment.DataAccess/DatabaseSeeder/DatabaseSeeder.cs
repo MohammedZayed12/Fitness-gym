@@ -1,6 +1,7 @@
 ﻿using GymManagment.Busniess.Entitys;
 using GymManagment.DataAccess.SeedData;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
  using Microsoft.Extensions.DependencyInjection;
 using GymDbContext = GymManagment.DataAccess.AppDpContext.AppDpContext;
@@ -30,6 +31,14 @@ namespace GymManagment.DataAccess.DatabaseSeeder
             //     logger.LogError($"Failed DataBase Seeding{ex.Message}")
             //     throw;
             //}
+            // The old check compared the booking date with GETDATE() on every update,
+            // so marking attendance after a session started was rejected by SQL Server.
+            await dbContext.Database.ExecuteSqlRawAsync(
+                """
+                IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_Booking_Date')
+                    ALTER TABLE [Bookings] DROP CONSTRAINT [CK_Booking_Date];
+                """);
+
             var userManager =
                     serviceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             var roleManager = serviceProvider.GetRequiredService<RoleManager<IdentityRole>>();

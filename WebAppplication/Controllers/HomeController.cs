@@ -20,7 +20,7 @@ namespace GymManagement.Controllers
         [AllowAnonymous]
         public async Task<IActionResult> Index()
         {
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
             var branches = await _context.Branches.AsNoTracking()
                 .Where(b => b.IsActive && !b.IsDeleted)
                 .Include(b => b.BranchFeatures)

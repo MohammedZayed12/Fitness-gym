@@ -20,7 +20,7 @@ namespace GymManagment.DataAccess.AppDpContext
         ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
         public DbSet<Plan> Plans { get; set; }
         public DbSet<Category> Categores { get; set; }
-        public DbSet<User> Users { get; set; }
+        public new DbSet<User> Users { get; set; }
         public DbSet<Session> sessions { get; set; }
         public DbSet<MemberShip> memberShips { get; set; }
         public DbSet<Booking> Bookings { get; set; }
@@ -46,7 +46,10 @@ namespace GymManagment.DataAccess.AppDpContext
         #region Protected Methods
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
-            optionsBuilder.UseSqlServer("Server=.;Database=GymMangmentMin;Trusted_Connection=true;trustservercertificate=true ");
+            if (!optionsBuilder.IsConfigured)
+            {
+                optionsBuilder.UseSqlServer("Server=.;Database=GymMangmentMin;Trusted_Connection=true;TrustServerCertificate=true");
+            }
         }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

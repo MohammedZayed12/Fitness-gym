@@ -70,7 +70,7 @@ namespace GymManagement.Controllers
                 return View();
             }
 
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
             var today = now.Date;
             var hasMembership = await _context.memberShips.AnyAsync(m =>
                 m.MemberId == member.Id && m.StartDate <= now && m.EndDate >= now);

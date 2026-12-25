@@ -18,7 +18,7 @@ namespace GymManagement.Controllers
 
         public async Task<IActionResult> Index()
         {
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
             var monthStart = new DateTime(now.Year, now.Month, 1);
             var today = now.Date;
 

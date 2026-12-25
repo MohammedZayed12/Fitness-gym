@@ -4,7 +4,8 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
-	</PropertyGroup>
+	  <UserSecretsId>535e80b9-9045-47b9-9bb7-18c7fa9313ac</UserSecretsId>
+  </PropertyGroup>
 
 	<ItemGroup>
 		<Content Include="Controllers\MemberController.cs" />

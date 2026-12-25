@@ -188,10 +188,7 @@ namespace GymManagment.DataAccess
                     b.HasIndex("MemberId", "SessionId")
                         .IsUnique();
 
-                    b.ToTable("Bookings", t =>
-                        {
-                            t.HasCheckConstraint("CK_Booking_Date", "[Date] >= GETDATE()");
-                        });
+                    b.ToTable("Bookings");
                 });
 
             modelBuilder.Entity("GymManagment.Busniess.Entitys.Branch", b =>

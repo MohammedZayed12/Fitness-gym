@@ -35,7 +35,7 @@ namespace GymManagement.Controllers
                 return View();
             }
 
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
             var monthStart = new DateTime(now.Year, now.Month, 1);
             var membership = member.memberShips?
                 .Where(s => s.EndDate >= now)
@@ -114,7 +114,7 @@ namespace GymManagement.Controllers
             if (normalizedMethod == "cash" && !canTakeCash)
                 return Forbid();
 
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
 
             var already = await _context.memberShips.AnyAsync(m =>
                 m.MemberId == member.Id && m.PlanId == plan.Id && m.EndDate >= now);

@@ -18,6 +18,7 @@ namespace GymManagment.DataAccess.Repository.Class
             var booking = _db.Bookings
                 .AsNoTracking()
                 .Include(p => p.Member)
+                .Include(p => p.Session)
                 .Where(p => sessionid == p.SessionId);
             return booking;
         }

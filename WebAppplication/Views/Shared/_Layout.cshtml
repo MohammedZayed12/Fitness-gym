@@ -65,9 +65,12 @@
                         {
                             <li class="nav-item"><a class="nav-link @(currentController == "Branch" ? "active" : "")" asp-controller="Branch" asp-action="Index">Manage branches</a></li>
                         }
-                        @if (canSessions && canMembers)
+                        @if (canSessions)
                         {
                             <li class="nav-item"><a class="nav-link @(currentController == "Session" ? "active" : "")" asp-controller="Session" asp-action="Index">Sessions</a></li>
+                        }
+                        @if (canSessions && canMembers)
+                        {
                             <li class="nav-item"><a class="nav-link @(currentController == "Trainer" ? "active" : "")" asp-controller="Trainer" asp-action="Index">Trainers</a></li>
                         }
                         @if (canRoles)
